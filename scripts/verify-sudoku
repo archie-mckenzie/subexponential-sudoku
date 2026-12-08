@@ -17,6 +17,11 @@ allowed_axioms = {"propext", "Quot.sound", "Classical.choice"}
 endpoints = {
     "Sudoku.SubexponentialSolver.exists_uniform_decision_backend",
     "Sudoku.SubexponentialSolver.exists_subexponential_solver",
+    "Sudoku.Frontier.RawPreparation.query_source",
+    "Sudoku.Frontier.DigitWire.program_trace",
+    "Sudoku.Frontier.DigitSolver.fixed_digit_solver",
+    "Sudoku.Frontier.DigitSolver.raw_board_to_solution",
+    "Sudoku.Frontier.DigitSolver.strictly_below_half",
 }
 report = {
     "started_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -58,7 +63,7 @@ try:
     report["dependency_manifest_sha256"] = hashlib.sha256(
         (workspace / "lake-manifest.json").read_bytes()
     ).hexdigest()
-    sources = [workspace / "Sudoku.lean", *sorted((workspace / "Sudoku").glob("*.lean"))]
+    sources = [workspace / "Sudoku.lean", *sorted((workspace / "Sudoku").rglob("*.lean"))]
     source_digests = {
         str(path.relative_to(workspace)): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in sources
@@ -83,7 +88,7 @@ try:
         flags=re.MULTILINE,
     ))
     if not endpoints <= expected:
-        raise RuntimeError("The axiom audit must include both closed solver endpoints")
+        raise RuntimeError(f"Missing required axiom audit targets: {sorted(endpoints - expected)}")
     for name in sorted(expected):
         if name not in observed:
             raise RuntimeError(f"Missing axiom report for {name}")
