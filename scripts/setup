@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Fetch the pinned SAT proof without changing an existing checkout."""
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+root = Path(__file__).resolve().parents[1]
+provenance = json.loads((root / "upstream/openai-math.SOURCE.json").read_text())
+source = root / "upstream" / provenance["checkout"]
+link = root / "verification/OAI"
+link_target = "../upstream/openai-math/lean/OAI"
+
+
+def git(directory, *arguments, input=None):
+    return subprocess.run(
+        ["git", "-C", str(directory), *arguments], input=input,
+        text=True, check=True, stdout=subprocess.PIPE,
+    ).stdout.strip()
+
+
+def check_checkout(directory):
+    if Path(git(directory, "rev-parse", "--show-toplevel")).resolve() != directory.resolve():
+        raise RuntimeError(f"Not a standalone upstream checkout: {directory}")
+    if git(directory, "rev-parse", "HEAD") != provenance["commit"]:
+        raise RuntimeError(f"Upstream is not at the pinned commit: {directory}")
+    if git(directory, "status", "--porcelain", "--untracked-files=all"):
+        raise RuntimeError(f"Upstream has local changes; leaving them untouched: {directory}")
+    for relative in (
+        "LICENSE", "lean/LICENSE", "lean/lean-toolchain",
+        "lean/OAI/Algorithms/SubexponentialSAT/Main.lean",
+    ):
+        if not (directory / relative).is_file():
+            raise RuntimeError(f"Missing required upstream file: {directory / relative}")
+    proof_files = git(directory, "ls-files", "--", "lean/OAI/Algorithms/SubexponentialSAT").splitlines()
+    lean_files = [relative for relative in proof_files if relative.endswith(".lean")]
+    if len(lean_files) != provenance["sat_lean_file_count"]:
+        raise RuntimeError("Upstream Lean source count does not match the pinned provenance")
+    missing = next((relative for relative in lean_files if not (directory / relative).is_file()), None)
+    if missing is not None:
+        raise RuntimeError(f"Incomplete upstream sparse checkout; missing {directory / missing}")
+    if (directory / "lean/lean-toolchain").read_text().strip() != provenance["lean_toolchain"]:
+        raise RuntimeError("Upstream toolchain does not match the pinned provenance")
+
+
+def main():
+    if link.is_symlink():
+        if str(link.readlink()) != link_target:
+            raise RuntimeError(f"Unexpected OAI symlink; leaving it untouched: {link}")
+    elif link.exists():
+        raise RuntimeError(f"OAI path already exists; leaving it untouched: {link}")
+
+    if source.exists() or source.is_symlink():
+        check_checkout(source)
+        print(f"Pinned upstream checkout already present: {source}")
+    else:
+        source.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix=".openai-math-", dir=source.parent) as staging:
+            checkout = Path(staging) / "checkout"
+            checkout.mkdir()
+            git(checkout, "init", "--quiet")
+            git(checkout, "remote", "add", "origin", provenance["repository"])
+            git(checkout, "config", "remote.origin.promisor", "true")
+            git(checkout, "config", "remote.origin.partialclonefilter", "blob:none")
+            git(checkout, "sparse-checkout", "init", "--no-cone")
+            git(checkout, "sparse-checkout", "set", "--no-cone", "--stdin",
+                input="\n".join(provenance["sparse_checkout_patterns"]) + "\n")
+            git(checkout, "fetch", "--depth=1", "--filter=blob:none", "origin", provenance["commit"])
+            git(checkout, "checkout", "--detach", provenance["commit"])
+            check_checkout(checkout)
+            if source.exists() or source.is_symlink():
+                raise RuntimeError(f"Upstream destination appeared during setup: {source}")
+            checkout.rename(source)
+        print(f"Fetched pinned upstream checkout: {source}")
+
+    if not link.is_symlink():
+        link.symlink_to(link_target, target_is_directory=True)
+    print("Source setup complete. With elan on PATH, run:")
+    print("  ./scripts/lake exe cache get")
+    print("  ./scripts/verify-sudoku")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(f"Setup failed: {error}")

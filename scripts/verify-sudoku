@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Build the solver and audit the transitive axioms of its closed endpoints."""
+
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+root = Path(__file__).resolve().parents[1]
+workspace = root / "verification"
+logs = workspace / "logs"
+logs.mkdir(exist_ok=True)
+allowed_axioms = {"propext", "Quot.sound", "Classical.choice"}
+endpoints = {
+    "Sudoku.SubexponentialSolver.exists_uniform_decision_backend",
+    "Sudoku.SubexponentialSolver.exists_subexponential_solver",
+}
+report = {
+    "started_at_utc": datetime.now(timezone.utc).isoformat(),
+    "build_passed": False,
+    "axiom_check_passed": False,
+    "subexponential_solver_proved": False,
+}
+
+
+def stage(name, arguments):
+    log = logs / (name + ".log")
+    print(f"Starting {name}; log: {log}", flush=True)
+    with log.open("w") as output:
+        result = subprocess.run(
+            [str(root / "scripts/lake"), *arguments], cwd=root,
+            stdout=output, stderr=subprocess.STDOUT,
+        )
+    text = log.read_text()
+    if result.returncode:
+        print("\n".join(text.splitlines()[-30:]), file=sys.stderr)
+        raise RuntimeError(f"{name} failed (exit {result.returncode}); see {log}")
+    return text
+
+
+def git(*arguments):
+    return subprocess.check_output(
+        ["git", "-C", str(root / "upstream/openai-math"), *arguments], text=True,
+    ).strip()
+
+
+try:
+    source = json.loads((root / "upstream/openai-math.SOURCE.json").read_text())
+    report["source_commit"] = source["commit"]
+    if git("rev-parse", "HEAD") != source["commit"] or git("status", "--porcelain"):
+        raise RuntimeError("Upstream source differs from the pinned, unchanged checkout")
+    report["lean_version"] = subprocess.check_output(
+        [str(root / "scripts/lake"), "env", "lean", "--version"], text=True,
+    ).strip()
+    report["dependency_manifest_sha256"] = hashlib.sha256(
+        (workspace / "lake-manifest.json").read_bytes()
+    ).hexdigest()
+    sources = [workspace / "Sudoku.lean", *sorted((workspace / "Sudoku").glob("*.lean"))]
+    source_digests = {
+        str(path.relative_to(workspace)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sources
+    }
+    report["local_source_sha256"] = hashlib.sha256(
+        json.dumps(source_digests, sort_keys=True).encode()
+    ).hexdigest()
+    report["local_module_count"] = len(sources) - 1
+    stage("sudoku-build", ["build", "Sudoku"])
+    report["build_passed"] = True
+    output = stage("sudoku-axioms", ["env", "lean", "VerifySudoku.lean"])
+    observed = {
+        name: [a.strip() for a in axioms.split(",") if a.strip()]
+        for name, axioms in re.findall(
+            r"'([^']+)' depends on axioms:\s*\[([^\]]*)\]", output
+        )
+    }
+    for name in re.findall(r"'([^']+)' does not depend on any axioms", output):
+        observed[name] = []
+    expected = set(re.findall(
+        r"^#print axioms (\S+)\s*$", (workspace / "VerifySudoku.lean").read_text(),
+        flags=re.MULTILINE,
+    ))
+    if not endpoints <= expected:
+        raise RuntimeError("The axiom audit must include both closed solver endpoints")
+    for name in sorted(expected):
+        if name not in observed:
+            raise RuntimeError(f"Missing axiom report for {name}")
+        unexpected = set(observed[name]) - allowed_axioms
+        if unexpected:
+            raise RuntimeError(f"Unexpected axioms for {name}: {sorted(unexpected)}")
+    if git("rev-parse", "HEAD") != source["commit"] or git("status", "--porcelain"):
+        raise RuntimeError("Upstream source changed during verification")
+    report["theorem_axioms"] = observed
+    report["audited_theorem_count"] = len(expected)
+    report["axiom_check_passed"] = True
+    report["subexponential_solver_proved"] = True
+except Exception as error:
+    report["error"] = str(error)
+    print(f"Verification failed: {error}", file=sys.stderr, flush=True)
+finally:
+    report["finished_at_utc"] = datetime.now(timezone.utc).isoformat()
+    destination = workspace / "SUDOKU_REPORT.json"
+    destination.write_text(json.dumps(report, indent=2) + "\n")
+    print(f"Report: {destination}", flush=True)
+
+if "error" in report:
+    sys.exit(1)
+print("Sudoku solver build and transitive axiom audit passed.")

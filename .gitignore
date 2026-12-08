@@ -1,0 +1,12 @@
+.DS_Store
+archive/
+.tools/
+upstream/openai-math/
+upstream/.openai-math-*/
+verification/.lake/
+verification/logs/
+verification/*REPORT.json
+verification/RUN.json
+verification/TOOLCHAIN.json
+__pycache__/
+*.pyc

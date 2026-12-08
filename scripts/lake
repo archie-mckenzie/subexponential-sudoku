@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""Run Lake in the proof package, using the local toolchain or PATH."""
+
+import os
+from pathlib import Path
+import shutil
+import sys
+
+project_root = Path(__file__).resolve().parents[1]
+toolchain_bin = project_root / ".tools" / "lean" / "bin"
+lake_executable = toolchain_bin / "lake"
+environment = dict(os.environ)
+if lake_executable.is_file():
+    environment["PATH"] = str(toolchain_bin) + os.pathsep + environment.get("PATH", "")
+else:
+    installed_lake = shutil.which("lake")
+    if installed_lake is None or Path(installed_lake).resolve() == Path(__file__).resolve():
+        sys.exit(
+            "Lean is missing. Install elan and add its bin directory to PATH, "
+            "or provide .tools/lean/bin/lake. The required toolchain is pinned "
+            "in verification/lean-toolchain."
+        )
+    # Preserve the executable name: elan dispatches its lake proxy by argv[0].
+    lake_executable = Path(installed_lake).absolute()
+
+# Enter the package before invoking elan so it selects the pinned toolchain.
+os.chdir(project_root / "verification")
+os.execve(lake_executable, [str(lake_executable), *sys.argv[1:]], environment)

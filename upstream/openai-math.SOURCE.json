@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/openai/math.git",
+  "commit": "231fff3d84657fd4e36282e32c099d048bbe6b68",
+  "checkout": "openai-math",
+  "checkout_type": "shallow partial clone with sparse checkout and detached HEAD",
+  "proof_module": "OAI.Algorithms.SubexponentialSAT.Main",
+  "main_theorem": "OAI.Algorithms.SubexponentialSAT.SqrtLogSpace.exact_count_and_sat",
+  "sat_lean_file_count": 3977,
+  "lean_toolchain": "leanprover/lean4:v4.34.1",
+  "mathlib_commit": "d13f23b723b8a846827a245b89c10fc7d3f11612",
+  "sparse_checkout_patterns": [
+    "/LICENSE",
+    "/README.md",
+    "/lean/LICENSE",
+    "/lean/README.md",
+    "/lean/lake-manifest.json",
+    "/lean/lakefile.lean",
+    "/lean/lean-toolchain",
+    "/lean/OAI/Algorithms/SubexponentialSAT/"
+  ]
+}
