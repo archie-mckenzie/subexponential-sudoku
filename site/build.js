@@ -1,77 +1,55 @@
-import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { tex } from "@mdit/plugin-tex";
-import katex from "katex";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import MarkdownIt from "markdown-it";
-import { story, walkthrough } from "./examples.js";
-import { figures, opening } from "./figures.js";
 
-const repo = "https://github.com/archie-mckenzie/subexponential-sudoku";
-const revision = existsSync(".git")
-  ? execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim()
-  : "main";
-const blob = `${repo}/blob/${revision}/`;
-const read = path => readFileSync(path, "utf8").replaceAll("\r\n", "\n");
-const readme = read("README.md");
+// The original README and its proof links must stay together when the PRs merge.
+const repo = "archie-mckenzie/subexponential-sudoku";
+const revision = "d052e9c173000a9ea23f9601f4d0a7bd85053345";
+const base = `https://github.com/${repo}/blob/${revision}/`;
 
-const md = new MarkdownIt({ html: true }).use(tex, {
-  render: (formula, displayMode) => katex.renderToString(formula, {
-    displayMode, output: "mathml", throwOnError: true,
-  }),
-});
+async function originalReadme() {
+  const local = spawnSync("git", ["show", `${revision}:README.md`], { encoding: "utf8" });
+  if (local.status === 0) return local.stdout;
 
-// Markdown links point to the same proof files on GitHub and on the site.
-md.renderer.rules.link_open = (tokens, i, options, { file }, self) => {
-  const token = tokens[i];
-  const href = token.attrGet("href");
-  if (!/^(https?:|#)/.test(href)) {
-    const target = join(dirname(file), href);
-    if (!existsSync(target.split("#")[0])) throw Error(`Missing link in ${file}: ${href}`);
-    token.attrSet("href", blob + target);
-  }
-  return self.renderToken(tokens, i, options);
-};
-
-function section(name) {
-  const part = readme.split(/^## /m).find(s => s.startsWith(name + "\n"));
-  if (!part) throw Error(`Missing README section: ${name}`);
-  return md.render(part.slice(name.length), { file: "README.md" });
+  // Shallow deploy checkouts may lack the original commit.
+  const response = await fetch(`https://raw.githubusercontent.com/${repo}/${revision}/README.md`);
+  if (!response.ok) throw Error(`Cannot load original README: HTTP ${response.status}`);
+  return response.text();
 }
 
-const [heading, subtitle] = readme.split("\n\n");
-const domain = readme.match(/\[Interactive walkthrough\]\((https:\/\/[^)]+)\)/)?.[1];
-const credit = readme.split("<!-- credit -->")[1]?.trim().split("\n\n")[0];
-if (!domain || !credit) throw Error("Expected a walkthrough URL and proof credit in README.md");
-const title = md.utils.escapeHtml(heading.replace(/^# /, ""));
-const author = credit.match(/^\[(.+?)\]\((https:\/\/[^)]+)\)/);
-if (!author) throw Error("Start the README credit with a link to the author");
-const [, steps, ...chapters] = walkthrough.trim().split(/\n\n(?=1\. |## )/);
-const slides = md.render(steps, { file: story });
-const article = md.render(chapters.join("\n\n"), { file: story })
-  .replace(/<!-- figure: (\w+) -->(?:\s*(<table>[\s\S]*?<\/table>))?/g, (_, name, table) => {
-    if (!Object.hasOwn(figures, name)) throw Error(`Unknown figure: ${name}`);
-    return figures[name]() + (table ? `<noscript>${table}</noscript>` : "");
-  });
+const readme = await originalReadme();
+const digest = createHash("sha256").update(readme).digest("hex");
+if (digest !== "878627011afaf90853819c4a93f2b1849b764bd6d12bbb58eb024be03a64b36d") {
+  throw Error("The README does not match the original revision");
+}
 
-const slots = {
-  title, subtitle: md.utils.escapeHtml(subtitle), domain, repo,
-  author: `<a href="${md.utils.escapeHtml(author[2])}">← ${md.utils.escapeHtml(author[1])}</a>`,
-  opening: opening(slides),
-  article,
-  theorem: section("Main theorem"),
-  checks: section("Check the proof"),
-  credit: md.render(credit, { file: "README.md" }),
-  references: section("References"),
-  source: blob + story,
-};
+const md = new MarkdownIt();
+const title = md.utils.escapeHtml(readme.match(/^# (.+)$/m)[1]);
+const description = md.utils.escapeHtml(readme.split("\n\n")[1].replaceAll("\n", " "));
+const article = md.render(readme).replaceAll('href="verification/', `href="${base}verification/`);
+const css = name => readFileSync(`node_modules/github-markdown-css/${name}`, "utf8");
 
-const html = read("site/index.html").replace(/{{(\w+)}}/g, (_, key) => {
-  if (!slots[key]) throw Error(`Missing template value: ${key}`);
-  return slots[key];
-});
 mkdirSync("dist", { recursive: true });
-writeFileSync("dist/index.html", html);
-for (const file of ["style.css", "icon.svg", "interact.js"]) {
-  copyFileSync(`site/${file}`, `dist/${file}`);
-}
+writeFileSync("dist/style.css", `/*! ${css("license")} */\n${css("github-markdown.css")}
+body { margin: 0; }
+main { max-width: 860px; margin: 0 auto; padding: 40px 28px; }
+.markdown-body main > h1:first-child { margin-top: 0; }
+@media (max-width: 767px) { main { padding: 24px 16px; } }
+`);
+writeFileSync("dist/index.html", `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <meta name="description" content="${description}">
+  <link rel="canonical" href="https://sudoku.archiemckenzie.com/">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="markdown-body">
+<main id="top">
+${article}</main>
+</body>
+</html>
+`);
