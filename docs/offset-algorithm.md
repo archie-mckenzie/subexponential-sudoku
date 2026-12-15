@@ -1,14 +1,6 @@
 # The offset algorithm for unrestricted Sudoku
 
-Let $b$ be the block side. The grid has $b^2$ rows, $b^2$ columns and $N=b^4$ cells. Put $L=\ln(4N+16)$ and $D=\ln L$. The [Lean theorem `solver_with_cutoff`](../verification/Sudoku/Offset/OffsetSolver.lean) gives one fixed deterministic multitape bit machine for all sizes. If $W(b)$ is its maximum number of transitions over all boards of block side $b$, then
-
-$$
-\ln(1+W(b))=O\!\left(N\sqrt{D/L}\,\ln(2+D)\right)
-\quad\text{and}\quad
-\ln(1+W(b))=o\!\left(4ND/\sqrt L\right).
-$$
-
-The second scale comes from applying the [Koana–Kumabe–Nederlof Set Cover bound](https://arxiv.org/html/2612.05927v2#S1) to Sudoku. A placement covers four requirements, one each for its cell, row–digit, column–digit and box–digit. Covering all $4N$ requirements with at most $N$ placements forces an exact cover. The ratio of the two displayed scales is $\ln(2+D)/(4\sqrt D)$, which tends to zero. This compares asymptotic upper bounds. It gives no matching lower bound.
+See the [main theorem and rate comparison](../README.md#main-theorem) for the precise bounds, or start with the [illustrated walkthrough](walkthrough.md). We write $b$ for the block side, $N=b^4$ for the number of cells, $L=\ln(4N+16)$ and $D=\ln L$.
 
 Different requests can share a row of the packet-to-tag matrix. A first marker fixes the output word. A second marker assigns every remaining wrong tag a positive square in the exponent. Extracting the required coefficient removes all such tags at once. The savings come from how this sharing affects the degree of a recursive interpolation.
 

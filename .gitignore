@@ -10,3 +10,6 @@ verification/RUN.json
 verification/TOOLCHAIN.json
 __pycache__/
 *.pyc
+
+node_modules/
+dist/

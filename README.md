@@ -1,12 +1,17 @@
 # Subexponential Sudoku
 
-A Lean formalization of a deterministic worst-case subexponential-time algorithm for generalized Sudoku. The machine reads a board with clues and writes either a valid completion or a rejection flag.
+First formal subexponential-time algorithm for solving generalized Sudoku.
 
+[Interactive walkthrough](https://sudoku.archiemckenzie.com/) · [Read on GitHub](docs/walkthrough.md) · [Lean proof](verification/Sudoku/Offset/OffsetSolver.lean)
+
+<!-- credit -->
 [Archie McKenzie](https://archiemckenzie.com) created this proof using a combination of GPT-6.2 Astra and Claude 5.2 Fable agents.
 
 ## Main theorem
 
-Let $b$ be the block side, $N=b^4$ the number of cells, $n=4N$, $L=\ln(n+16)$ and $D=\ln L$. **One fixed machine works for all sizes and all clue patterns.** Its maximum number of primitive transitions $W(b)$ over boards of block side $b$ satisfies
+Let $b$ be the side of a box. The grid has $b^2$ rows and $b^2$ columns, for a total of $N=b^4$ cells. Write $n=4N$, $L=\ln(n+16)$ and $D=\ln L$.
+
+**One fixed deterministic machine works for all sizes and all clue patterns.** Let $W(b)$ be the largest number of steps it takes on any board of block side $b$. We count each transition of the multitape bit machine as one step. The proof gives
 
 $$
 \ln(1+W(b))=O\!\left(N\sqrt{\frac{D}{L}}\,\ln(2+D)\right)
@@ -14,33 +19,41 @@ $$
 \ln(1+W(b))=o\!\left(\frac{nD}{\sqrt L}\right).
 $$
 
-The count starts at the [encoded board](verification/Sudoku/SudokuBoardEncoding.lean) and ends when the machine halts. An unsatisfiable board produces a single false bit. Otherwise the machine writes a true bit followed by a $b^6$-bit mask encoding a completion that satisfies every clue and the [Sudoku rules](verification/Sudoku/Basic.lean).
+The count starts at the [encoded board](verification/Sudoku/SudokuBoardEncoding.lean) and ends when the machine halts. An unsatisfiable board produces a single false bit. Otherwise the machine writes a true bit and a [$b^6$-bit mask](verification/Sudoku/Offset/OffsetOutput.lean). The mask gives a solution that meets every clue and follows the [Sudoku rules](verification/Sudoku/Basic.lean).
 
 [Solver theorems](verification/Sudoku/Offset/OffsetSolver.lean) · [Mathematical guide](docs/offset-algorithm.md) · [Rate comparison](verification/Sudoku/Offset/SimplexRateCompare.lean)
 
 ```lean
 import Sudoku
 
-#check Sudoku.Frontier.Offset.solver              -- correctness and both runtime bounds
-#check Sudoku.Frontier.Offset.solver_with_cutoff  -- also identifies the guard and fallback
-#check Sudoku.Frontier.Offset.uniform_below_half  -- one machine for every γ < 1/2
-#check Sudoku.Frontier.Offset.cutoff_iff          -- exact threshold
+-- Correctness and both runtime bounds
+#check Sudoku.Frontier.Offset.solver
+
+-- The guard and fallback
+#check Sudoku.Frontier.Offset.solver_with_cutoff
+
+-- One machine for every γ < 1/2
+#check Sudoku.Frontier.Offset.uniform_below_half
+
+-- The exact threshold
+#check Sudoku.Frontier.Offset.cutoff_iff
 ```
 
 ### What improves
 
-A placement covers four requirements, one each for the cell, row–digit, column–digit and box–digit. Applying [Koana, Kumabe and Nederlof, Theorem 1.1](https://arxiv.org/html/2612.05927v2#S1) to this rank-four Set Cover instance gives an upper bound on the logarithm of the runtime of order $nD/\sqrt L$. The ratio of the two scales is $\ln(2+D)/(4\sqrt D)$, which tends to zero. Lean proves the little-$o$ comparison with the explicit function. The interpretation of the published bound is external to the proof.
+A placement covers four requirements, one each for the cell, row–digit, column–digit and box–digit. Covering all $4N$ requirements in at most $N$ moves forces an exact cover. This gives us a rank-four Set Cover problem.
 
-The [uniform bound](verification/Sudoku/Offset/UniformSolver.lean) shows that this one machine also achieves $\ln(1+W(b))=o(n/L^\gamma)$ for every fixed $\gamma<1/2$. The earlier fixed-digit construction below chooses a machine for each $\gamma$. These comparisons concern asymptotic guarantees. They establish neither optimality nor a practical speedup.
+[Koana, Kumabe and Nederlof, Theorem 1.1](https://arxiv.org/html/2612.05927v2#S1) gives a bound of order $nD/\sqrt L$ on the log of the runtime here. The ratio of the two scales is $\ln(2+D)/(4\sqrt D)$, which tends to zero. Lean proves the little-$o$ comparison with the explicit function. It does not check our reading of the paper.
+
+The [uniform bound](verification/Sudoku/Offset/UniformSolver.lean) shows that this one machine also achieves $\ln(1+W(b))=o(n/L^\gamma)$ for every fixed $\gamma<1/2$. The [earlier fixed-digit construction](README.md#earlier-solvers) chooses a machine for each $\gamma$. These comparisons concern asymptotic guarantees. They establish neither optimality nor a practical speedup.
 
 ### How the offset solver works
 
-1. **Reduce the board to sparse masks.** For each feasibility test the program enumerates submasks and guesses covering placements for high-degree requirements. At least one submask preserves any given solution.
-2. **Use the geometry of Sudoku.** Enumerate fillings of each band of rows satisfying the row and box rules. The remaining column–digit requirements must be covered exactly once. Several requests can share a row in the matrix of possible responses. One marker fixes the output word. An integer offset makes each remaining wrong response add a positive square to a second exponent, so extracting the required coefficient discards it.
-3. **Evaluate the coefficient.** Recursive interpolation splits the sum over band fillings into smaller sums. Degree and rank bounds limit the number of terms needed at each split. Modular tests decide if the count is zero.
-4. **Recover a solution.** The machine tests whether each placement can be deleted while preserving feasibility. At most $b^6+1$ tests suffice, including the initial query. The proof charges preprocessing, every adaptive test and the final output.
+[Walk through a small puzzle](docs/walkthrough.md) or follow the [full mathematical argument](docs/offset-algorithm.md).
 
-**Scope and cutoff.** Below $b=2^{2^{138}}$ the program uses [exhaustive search](verification/Sudoku/Offset/OffsetExhaust.lean) on each incoming mask. The [guard](verification/Sudoku/Offset/OffsetCutoff.lean) computes the switch using integer logarithms. No table of solved boards is required. This finite range includes all practical board sizes. The proof uses classical choice to establish existence of a finite machine and supplies no extracted executable or polynomial-space guarantee.
+The [recovery step](verification/Sudoku/RecoveryProgramRuntime.lean) takes at most $b^6+1$ feasibility tests, including the initial query. The bound covers each test.
+
+**Scope and cutoff.** Below $b=2^{2^{138}}$ the machine uses [exhaustive search](verification/Sudoku/Offset/OffsetExhaust.lean) on each incoming mask. The [guard](verification/Sudoku/Offset/OffsetCutoff.lean) computes the switch with integer logarithms. It needs no table of solved boards. This finite range includes all practical board sizes. The proof uses classical choice. It gives no extracted executable or polynomial-space guarantee.
 
 ## Earlier solvers
 
@@ -85,27 +98,49 @@ For example, two digits give width four and a denominator of $L^{1/5}$. Choosing
 Use Git, Python 3, and an elan-managed Lean installation on `PATH`. The wrapper also supports a toolchain at `.tools/lean`. From the repository root run
 
 ```sh
-./scripts/setup                 # fetch and check the pinned upstream SAT source
-./scripts/lake exe cache get    # fetch compiled Mathlib dependencies
-./scripts/verify-sudoku         # build the public solver and audit its transitive axioms
+# Fetch and check the pinned SAT source
+./scripts/setup
+
+# Fetch compiled Mathlib dependencies
+./scripts/lake exe cache get
+
+# Build the solver and audit its transitive axioms
+./scripts/verify-sudoku
 ```
 
-The verification project pins Lean **4.34.1** and its dependency revisions. A cold build compiles the required upstream SAT proof modules. The verifier audits the closed solver theorems and permits only `propext`, `Classical.choice`, and `Quot.sound`. It writes the report to `verification/SUDOKU_REPORT.json` and logs to `verification/logs/`. [Audit targets](verification/VerifySudoku.lean) · [Dependency manifest](verification/lake-manifest.json)
+The verification project pins Lean **4.34.1** and its dependency revisions. A cold build compiles the required upstream SAT proof modules. The verifier checks which axioms the solver theorems use. It allows only `propext`, `Classical.choice`, and `Quot.sound`. It writes the report to `verification/SUDOKU_REPORT.json` and logs to `verification/logs/`. [Audit targets](verification/VerifySudoku.lean) · [Dependency manifest](verification/lake-manifest.json)
 
-`./scripts/lake build` builds the public solver target. `./scripts/verify-proof` separately audits the upstream SAT endpoints.
+`./scripts/lake build` builds the public solver target. `./scripts/verify-proof` audits the upstream SAT endpoints.
 
-For an optional second pass, replay the safe Lean declarations in the offset solver against its dependencies. The Python tests check small examples of the mathematical construction independently, including cases where each marker alone gives a false positive.
+For a second check, you can replay the offset solver’s safe Lean declarations. The replay uses the same dependencies. The Python tests check small examples without Lean. They show how each marker alone can give a false positive.
 
 ```sh
 ./scripts/lake env lean --run ReplayOffset.lean
 python3 -m unittest discover -s tests
 ```
 
+## Website
+
+The [site](https://sudoku.archiemckenzie.com/) is a static build. With Node.js 22.12 or later and Python 3, run the following from the repository root.
+
+```sh
+npm ci
+npm start          # preview at http://127.0.0.1:4173
+npm test           # rebuild and check the site and examples
+npm run build      # write the static site to dist/
+```
+
+To deploy, serve the contents of `dist/` at the domain root.
+
+Edit the title, subtitle, credit, theorem, verification steps and references here. Edit the illustrated story in [docs/walkthrough.md](docs/walkthrough.md). Its numbered list supplies the opening slides. The tables under the figure comments supply the 4×4 grids on both GitHub and the site. The build resolves relative links to the source revision on GitHub. Keep generated HTML out of Git.
+
 ## Repository layout
 
 ```text
 docs/
+  walkthrough.md           Illustrated introduction
   offset-algorithm.md      Mathematical guide and links to the proofs
+site/                      Static site generator and interactive figures
 scripts/
   setup                    Fetch the pinned SAT source
   lake                     Run Lake in verification/
