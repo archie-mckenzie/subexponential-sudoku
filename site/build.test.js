@@ -1,26 +1,56 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import MarkdownIt from "markdown-it";
+import { base, md } from "./source.js";
+import { clues, solution } from "./board.js";
 
 const html = readFileSync("dist/index.html", "utf8");
-const article = html.match(/<main id="top">\n([\s\S]*?)<\/main>/)[1];
-const base = article.match(/href="(https:\/\/github\.com\/archie-mckenzie\/subexponential-sudoku\/blob\/([a-f0-9]{40})\/)verification\//);
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" });
+const article = html.match(/<article>([\s\S]*?)<\/article>/)[1];
 
-test("the entire page body is the original README with absolute proof links", () => {
-  const original = git("show", `${base[2]}:README.md`);
-  assert.equal(article.replaceAll(base[1], ""), new MarkdownIt().render(original));
-  assert.doesNotMatch(html, /<script|<figure|<button/);
+test("the article renders the entire working README in order", () => {
+  const expected = md.render(readFileSync("README.md", "utf8"));
+  const content = article
+    .replace(/<svg[\s\S]*?<\/svg>|<button[\s\S]*?<\/button>/g, "")
+    .replace(/<\/?(?:figure|figcaption)\b[^>]*>/g, "");
+  const normalize = s => s.replace(/>\s+</g, "><").trim();
+  assert.equal(normalize(content), normalize(expected));
+  assert.match(content, /<math [^>]*display="block"/);
+  assert.doesNotMatch(content, /\$\$|katex-error/);
 });
 
-test("every proof link resolves at the README revision", () => {
-  const files = new Set(git("ls-tree", "-r", "--name-only", base[2]).split("\n"));
-  const links = [...article.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
-  assert.equal(links.filter(url => url.startsWith(base[1])).length, 19);
-  for (const url of links) {
-    assert.match(url, /^https:\/\//);
-    if (url.startsWith(base[1])) assert.ok(files.has(url.slice(base[1].length)), url);
+test("the references come last and all in-page links resolve", () => {
+  const references = article.slice(article.lastIndexOf("<h2 "));
+  assert.match(references, /^<h2 id="references">References<\/h2>\s*<ul>[\s\S]*<\/ul>\s*$/);
+  assert.equal((references.match(/<li>\s*.*?<a href="https:\/\//g) || []).length, 4);
+  for (const [, id] of html.matchAll(/href="#([^"]+)"/g)) {
+    assert.ok(html.includes(`id="${id}"`), id);
   }
+});
+
+test("the article links to proof files and the README at the same revision", () => {
+  const links = [...article.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+  assert.ok(links.includes(base + "verification/Sudoku/Offset/OffsetSolver.lean"));
+  assert.ok(links.includes(base + "verification/Sudoku/Offset/UniformSolver.lean"));
+  assert.ok(links.includes(base + "docs/offset-algorithm.md"));
+  for (const url of links) {
+    assert.match(url, /^(https:\/\/|#)/);
+    if (url.startsWith(base)) assert.ok(existsSync(url.slice(base.length).split("#")[0]), url);
+  }
+  assert.ok(html.includes(`href="${base}README.md"`));
+});
+
+test("the sample completion respects every clue, row, column and box", () => {
+  assert.equal(clues.length, 81);
+  assert.equal(solution.length, 81);
+  assert.equal(clues.replaceAll(".", "").length, 36);
+  const houses = Array.from({ length: 27 }, () => []);
+  for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9);
+    const c = i % 9;
+    if (clues[i] !== ".") assert.equal(solution[i], clues[i]);
+    houses[r].push(solution[i]);
+    houses[9 + c].push(solution[i]);
+    houses[18 + 3 * Math.floor(r / 3) + Math.floor(c / 3)].push(solution[i]);
+  }
+  for (const digits of houses) assert.equal(digits.sort().join(""), "123456789");
 });
