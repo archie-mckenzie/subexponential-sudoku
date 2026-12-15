@@ -34,7 +34,7 @@ nav a:hover, footer a:hover { color: var(--ink); }
 nav a:first-child, footer a:first-child { margin-right: auto; }
 .github { display: flex; align-items: center; gap: 7px; }
 #theme { width: 32px; height: 36px; font-size: 19px; color: var(--ink); border-radius: 6px; margin-right: -7px; }
-h1, h2, h3, .opening strong { font: 600 24px/1.25 var(--serif); letter-spacing: -.45px; }
+h1, h2, h3, figcaption p:first-child { font: 600 24px/1.25 var(--serif); letter-spacing: -.45px; }
 h1 { font-size: clamp(29px, 6vw, 38px); letter-spacing: -1px; margin: 0 0 7px; }
 h1 + p { color: var(--muted); margin: 0; text-wrap: balance; font-size: 17px; line-height: 1.5; }
 h2 { margin: 44px 0 16px; text-wrap: balance; }
@@ -75,7 +75,7 @@ pre { padding: 14px; background: var(--hover); overflow-x: auto; }
 #references + ul a, figcaption a { color: var(--ink); }
 footer { border-top: 1px solid var(--rule); padding-top: 21px; margin-top: 24px; }
 
-.opening strong { font-size: 21px; display: block; text-wrap: balance; }
+figcaption p:first-child { font-size: 21px; text-wrap: balance; }
 figcaption p + p, #references + ul li { font-size: 14px; color: var(--muted); }
 #reveal { display: inline-flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 500; padding: 6px 0; }
 #reveal:hover { background: none; color: var(--muted); }
@@ -99,7 +99,7 @@ td a { display: inline-block; max-width: 100%; }
   h1 + p { font-size: 16px; }
   .opening { grid-template-columns: 1fr; gap: 25px; margin-top: 30px; padding-bottom: 28px; }
   .grid { width: min(94%, 300px); margin: auto; }
-  .opening strong { font-size: 20px; }
+  figcaption p:first-child { font-size: 20px; }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   tr, td { display: block; }
   td:first-child { width: 100%; padding: 12px 0 4px; border: 0; font-weight: 600; }

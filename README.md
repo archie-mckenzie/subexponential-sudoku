@@ -1,8 +1,8 @@
 # Subexponential Sudoku
 
-To our knowledge, the first formal subexponential-time algorithm for solving generalized Sudoku.
+A Lean formalization of a deterministic worst-case subexponential-time algorithm for generalized Sudoku.
 
-**We used to choose a solver for each target time bound. Now one solver meets them all.**
+The machine reads a board with clues and writes either a valid completion or a rejection flag.
 
 [Archie McKenzie](https://archiemckenzie.com) created this proof using a combination of GPT-6.2 Astra and Claude 5.2 Fable agents.
 
