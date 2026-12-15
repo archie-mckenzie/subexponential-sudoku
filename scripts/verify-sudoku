@@ -22,6 +22,12 @@ endpoints = {
     "Sudoku.Frontier.DigitSolver.fixed_digit_solver",
     "Sudoku.Frontier.DigitSolver.raw_board_to_solution",
     "Sudoku.Frontier.DigitSolver.strictly_below_half",
+    "Sudoku.Frontier.Offset.cutoff_iff",
+    "Sudoku.Frontier.Offset.Exhaust.fast",
+    "Sudoku.Frontier.Offset.Programs.Correct.run",
+    "Sudoku.Frontier.Offset.solver_with_cutoff",
+    "Sudoku.Frontier.Offset.solver",
+    "Sudoku.Frontier.Offset.uniform_below_half",
 }
 report = {
     "started_at_utc": datetime.now(timezone.utc).isoformat(),
