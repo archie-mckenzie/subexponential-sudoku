@@ -78,12 +78,10 @@ footer { border-top: 1px solid var(--rule); padding-top: 21px; margin-top: 24px;
 
 figcaption p:first-child { font-size: 21px; text-wrap: balance; }
 figcaption p + p, #references + ul li { font-size: 14px; color: var(--muted); }
-#reveal { display: inline-flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 500; padding: 6px 0; }
+#reveal { min-height: 44px; font-size: 14px; font-weight: 500; }
 #reveal:hover { background: none; color: var(--muted); }
-#reveal svg { border: 1px solid var(--rule); border-radius: 50%; width: 32px; height: 32px; padding: 6px; }
 .grid text.answer { fill: var(--accent); font-weight: 400; opacity: 0; }
 .grid.solved text.answer { opacity: 1; }
-.solved + figcaption #reveal svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: no-preference) {
   .grid .answer { transition: opacity .3s ease; }
 }
