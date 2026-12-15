@@ -12,5 +12,5 @@ reveal.hidden = false;
 reveal.onclick = () => {
   const solved = board.classList.toggle("solved");
   board.setAttribute("aria-label", solved ? "Completed Sudoku grid" : "Sudoku puzzle with 36 clues");
-  reveal.textContent = solved ? "Show clues" : "Show solution";
+  reveal.querySelector("span").textContent = solved ? "Show clues" : "Show solution";
 };
