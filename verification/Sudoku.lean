@@ -1,10 +1,11 @@
 import Sudoku.SubexponentialSolver
+import Sudoku.Digits.DigitSolver
 
-/-! Public entry point for the subexponential-time Sudoku solver.
+/-! Public entry point for generalized Sudoku decision and solution recovery.
 
-`Sudoku.SubexponentialSolver.exists_subexponential_solver` fixes one primitive
-machine that decides every encoded generalized Sudoku board and recovers a
-solution when one exists. Its runtime `R` satisfies `log(R(b) + 1) = o(b^4)`.
-The imported proof includes native preprocessing, the pinned upstream SAT
-program, and solution recovery.
+`Sudoku.Frontier.DigitSolver.raw_board_to_solution` gives a fixed primitive
+machine for each real γ < 1/2, with a uniform all-size bound on transitions.
+`Sudoku.Frontier.DigitSolver.strictly_below_half` gives the strict asymptotic
+saving. The original solver is available as
+`Sudoku.SubexponentialSolver.exists_subexponential_solver`.
 -/
