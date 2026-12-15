@@ -22,9 +22,9 @@ export const clues = [
   "3..2...79",
 ].join("");
 
-// A single example illustrates the input and output described in the README.
-export function board() {
-  const bands = ["blue", "gold", "green"].map((color, b) => {
+// The interactive board and the static share image use the same SVG bands.
+export function boardBands() {
+  return ["blue", "gold", "green"].map((color, b) => {
     const start = b * 27;
     const digits = [...solution.slice(start, start + 27)].map((digit, i) => {
       const fill = clues[start + i] === "." ? ' class="answer"' : "";
@@ -36,6 +36,9 @@ export function board() {
       <path class="heavy" d="M0 0H324V108H0ZM108 0v108M216 0v108"/>
       ${digits.join("")}
     </g>`;
-  });
-  return `<svg id="board" class="grid" role="img" aria-label="Sudoku puzzle with 36 clues" viewBox="-1 -1 326 346">${bands.join("")}</svg>`;
+  }).join("");
+}
+
+export function board() {
+  return `<svg id="board" class="grid" role="img" aria-label="Sudoku puzzle with 36 clues" viewBox="-1 -1 326 346">${boardBands()}</svg>`;
 }
