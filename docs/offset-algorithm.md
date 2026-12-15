@@ -1,6 +1,6 @@
 # The offset algorithm for unrestricted Sudoku
 
-See the [main theorem](../README.md#main-theorem) for the running time and its comparison with earlier bounds. Here $b$ is the block side, $N=b^4$ is the number of cells, $L=\ln(4N+16)$ and $D=\ln L$.
+See the [main theorem](../README.md#main-theorem) for the worst-case running time. Here $b$ is the block side, $N=b^4$ is the number of cells, $L=\ln(4N+16)$ and $D=\ln L$.
 
 Different requests can share a row of the packet-to-tag matrix. A first marker fixes the output word. A second marker assigns every remaining wrong tag a positive square in the exponent. Extracting the required coefficient removes all such tags at once. The savings come from how this sharing affects the degree of a recursive interpolation.
 

@@ -35,47 +35,6 @@ has no decision-oracle, source-execution, or runtime premise. It proves
 decision and recovery of one solution. Executable extraction and a
 polynomial-space bound are separate questions.
 
-### How the running time improved
-
-The [original theorem](verification/Sudoku/SubexponentialSolver.lean) gives
-a worst-case runtime of $2^{o(N)}$. For each fixed $\gamma<1/2$, the
-[fixed-digit construction](verification/Sudoku/Digits/DigitSolver.lean) in
-[PR #1](https://github.com/archie-mckenzie/subexponential-sudoku/pull/1)
-provides a machine whose digit count can depend on $\gamma$.
-
-The [offset solver](verification/Sudoku/Offset/UniformSolver.lean) in
-[PR #2](https://github.com/archie-mckenzie/subexponential-sudoku/pull/2)
-satisfies the same family of bounds with **one fixed machine**. Its program,
-output tape, and worst-case runtime $W$ are independent of $\gamma$. For every
-fixed $\gamma<1/2$,
-
-$$
-\ln(1+W(b))=o\!\left(\frac{4N}{L^\gamma}\right).
-$$
-
-The theorem leaves the endpoint $\gamma=1/2$ open.
-
-The Sudoku reduction gives a Set Cover instance with $4N$ requirements and
-sets of size four. For this instance, Theorem 1.1 of
-[Koana, Kumabe, and Nederlof](#references) gives a bound of order
-$4ND/\sqrt L$ on the logarithm of the runtime. The ratio of the two exponent
-bounds tends to zero.
-
-$$
-\frac{N\sqrt{D/L}\,\ln(2+D)}{4ND/\sqrt L}
-=\frac{\ln(2+D)}{4\sqrt D}\longrightarrow 0.
-$$
-
-Lean proves the [strict comparison](verification/Sudoku/Offset/SimplexRateCompare.lean)
-$\ln(1+W(b))=o(4ND/\sqrt L)$. The application of the published Set Cover
-theorem is external to the formalization.
-
-Below the [cutoff](verification/Sudoku/Offset/OffsetCutoff.lean)
-$b=2^{2^{138}}$, the machine uses
-[exhaustive search](verification/Sudoku/Offset/OffsetExhaust.lean) on each
-input mask. This finite range includes all practical board sizes. The
-improvement concerns the asymptotic worst-case bound.
-
 ## Proof structure
 
 1. Reduce Sudoku to a cover of its $4N$ requirements by at most $N$
