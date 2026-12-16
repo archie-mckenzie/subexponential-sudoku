@@ -8,6 +8,26 @@ algorithm for generalized Sudoku.**
 
 [Archie McKenzie](https://archiemckenzie.com) created this proof using a combination of GPT-6.2 Astra and Claude 5.2 Fable agents.
 
+## Worst-case time complexity
+
+Let $n$ be the total number of cells in the Sudoku board.
+
+The **worst-case time complexity** is
+
+$$
+\boxed{2^{O\left(n\sqrt{\frac{\log\log n}{\log n}}\,\log\log\log n\right)}}
+$$
+
+More concisely,
+
+$$
+\boxed{2^{o(n)}}
+$$
+
+This is **subexponential time**. For every constant $c>1$, the algorithm eventually runs faster than $c^n$.
+
+The bound includes finding and outputting a solution, or proving that none exists.
+
 ## Main theorem
 
 Import `Sudoku`. The result is
