@@ -6,7 +6,7 @@ generalized Sudoku, including decision and recovery of one solution.
 **This is the first known formalization of a worst-case subexponential-time
 algorithm for generalized Sudoku.**
 
-[Archie McKenzie](https://archiemckenzie.com) created this proof using a combination of GPT-6.2 Astra and Claude 5.2 Fable agents.
+[Archie McKenzie](https://archiemckenzie.com) created this proof using a combination of GPT Astra and Claude Fable agents.
 
 ## Worst-case time complexity
 
